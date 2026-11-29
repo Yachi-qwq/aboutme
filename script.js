@@ -120,7 +120,6 @@ const commands = {
     `Available commands:
   help             Show this list
   about            Learn about Yachi
-  site-stats       Show aggregated website views
   browser-info     Show browser-visible data; add "location" for opt-in GPS
   crypto-demo      Open the encryption demo
   login-demo       Open an in-memory login demonstration
@@ -128,7 +127,6 @@ const commands = {
   clear / cls      Clear the terminal`,
   about: () =>
     "I'm Yachi, a hobby developer from Austria and a trained electrician specializing in plant and operations technology. I'm interested in encryption, algorithms, backend development, server structures, and mobile app development. Fun fact: I'm also a certified paramedic.",
-  "site-stats": () => getSiteStats(),
   "crypto-demo": () => {
     cryptoPanel.hidden = false;
     cryptoInput.focus();
@@ -277,68 +275,6 @@ async function getBrowserInfo() {
 All values stay on this page. Browsers may hide, round, or alter hardware details;`;
 }
 
-async function getSiteStats() {
-  const response = await fetch(new URL("logs/site-stats.json", document.baseURI), {
-    cache: "no-store"
-  });
-  if (!response.ok) {
-    throw new Error(`Statistics file unavailable (${response.status}).`);
-  }
-
-  const stats = await response.json();
-  if (
-    stats.status !== "ready" ||
-    !stats.daily_views ||
-    !stats.monthly_views ||
-    !stats.yearly_views ||
-    !Number.isSafeInteger(stats.total_views)
-  ) {
-    return [
-      "╭─ SITE STATISTICS ──────────────────────────────",
-      "│ Aggregated view data is not available yet.",
-      "│ Configure GoatCounter and run the Pages workflow.",
-      "╰────────────────────────────────────────────────",
-      "Statistics are stored as daily totals; no IP addresses or visitor-level logs are published."
-    ].join("\n");
-  }
-
-  const now = new Date();
-  const today = now.toISOString().slice(0, 10);
-  const currentMonth = today.slice(0, 7);
-  const currentYear = today.slice(0, 4);
-  const recentDays = Object.entries(stats.daily_views)
-    .sort(([left], [right]) => right.localeCompare(left))
-    .slice(0, 7)
-    .reverse();
-  const recentMonths = Object.entries(stats.monthly_views)
-    .sort(([left], [right]) => right.localeCompare(left))
-    .slice(0, 6)
-    .reverse();
-  const recentYears = Object.entries(stats.yearly_views)
-    .sort(([left], [right]) => right.localeCompare(left))
-    .slice(0, 5)
-    .reverse();
-  const listLines = (entries) => entries.length
-    ? entries.map(([period, views]) => `│ ${period.padEnd(12)} ${views} views`)
-    : ["│ No recorded views yet."];
-
-  return [
-    "╭─ GLOBAL SITE STATISTICS (UTC) ─────────────────",
-    `│ Today:        ${stats.daily_views[today] ?? 0} views`,
-    `│ This month:   ${stats.monthly_views[currentMonth] ?? 0} views`,
-    `│ This year:    ${stats.yearly_views[currentYear] ?? 0} views`,
-    `│ All time:     ${stats.total_views} views`,
-    "├─ LAST 7 DAYS ─────────────────────────────────",
-    ...listLines(recentDays),
-    "├─ RECENT MONTHS ────────────────────────────────",
-    ...listLines(recentMonths),
-    "├─ RECENT YEARS ─────────────────────────────────",
-    ...listLines(recentYears),
-    "╰────────────────────────────────────────────────",
-    `Updated: ${stats.generated_at || "not available"}`
-  ].join("\n");
-}
-
 function requestPreciseLocation() {
   if (!navigator.geolocation) {
     writeLine("Geolocation is not available in this browser.");
@@ -471,13 +407,6 @@ form.addEventListener("submit", (event) => {
       });
   } else if (command === "projects") {
     commands[command]();
-  } else if (command === "site-stats") {
-    commands[command]()
-      .then(writeLine)
-      .catch((error) => {
-        writeLine(`Could not load site statistics: ${error.message}`);
-        console.error("Aggregated site statistics could not be loaded.", error);
-      });
   } else if (command) {
     writeLine(commands[command]());
   } else {
